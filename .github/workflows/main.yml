@@ -30,7 +30,6 @@ jobs:
           scripts/config --module CONFIG_USB_SERIAL
           scripts/config --module CONFIG_USB_SERIAL_CP210X
           scripts/config --set-str CONFIG_LOCALVERSION "-android15-8-g1481f357a31c-ab14794947-4k"
-          # Matikan pemaksaan signing key lokal karena pakai hp_config
           scripts/config --set-str CONFIG_MODULE_SIG_KEY ""
           make ARCH=arm64 LLVM=1 olddefconfig
 
