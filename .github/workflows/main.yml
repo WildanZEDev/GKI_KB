@@ -1,0 +1,50 @@
+name: Build CP210x & USBSerial KO (GKI 6.6.102)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-module:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo (ambil hp_config)
+        uses: actions/checkout@v4
+
+      - name: Install dependencies & Clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git build-essential bc bison flex libssl-dev libelf-dev clang lld llvm cpio
+
+      - name: Clone GKI android15-6.6 (commit 1481f357a31c)
+        run: |
+          mkdir kernel && cd kernel
+          git init
+          git remote add origin https://googlesource.com
+          git fetch --depth 1 origin 1481f357a31c
+          git checkout FETCH_HEAD
+
+      - name: Configure kernel & enable CP210x
+        run: |
+          cp hp_config kernel/.config
+          cd kernel
+          scripts/config --module CONFIG_USB_SERIAL
+          scripts/config --module CONFIG_USB_SERIAL_CP210X
+          scripts/config --set-str CONFIG_LOCALVERSION "-android15-8-g1481f357a31c-ab14794947-4k"
+          # Matikan pemaksaan signing key lokal karena pakai hp_config
+          scripts/config --set-str CONFIG_MODULE_SIG_KEY ""
+          make ARCH=arm64 LLVM=1 olddefconfig
+
+      - name: Build usbserial.ko & cp210x.ko
+        run: |
+          cd kernel
+          make -j$(nproc) ARCH=arm64 LLVM=1 modules_prepare
+          make -j$(nproc) ARCH=arm64 LLVM=1 M=drivers/usb/serial modules
+          mkdir -p ../output
+          cp drivers/usb/serial/usbserial.ko ../output/
+          cp drivers/usb/serial/cp210x.ko ../output/
+
+      - name: Upload hasil .ko
+        uses: actions/upload-artifact@v4
+        with:
+          name: cp210x-gki-modules
+          path: output/*.ko
